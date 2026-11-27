@@ -11,9 +11,11 @@
 #include <eacp/Core/Utils/Files.h>
 #include <eacp/Core/Utils/Format.h>
 #include <PondVersion.h>
+#include <ResEmbed/ResEmbed.h>
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
 #include <functional>
 #include <optional>
 #include <thread>
@@ -346,6 +348,26 @@ eacp::Vector<std::string> collectArgumentsAfter(int firstIndex)
     return remaining;
 }
 
+int runAgentDocs(const eacp::Vector<std::string>& arguments)
+{
+    auto cli = eacp::Args::Parser {
+        "codehealth docs", "Print how coding agents use codehealth, as Markdown."};
+
+    if (auto code = cli.exitCodeFor(cli.parse(arguments)))
+        return *code;
+
+    auto agentDocs = ResEmbed::get("AgentDocs.md", "AgentDocs");
+    std::fwrite(agentDocs.data(), 1, agentDocs.size(), stdout);
+    return 0;
+}
+
+int runAnalysis(const eacp::Vector<std::string>& arguments);
+
+int printAnalysisHelp(const eacp::Vector<std::string>&)
+{
+    return runAnalysis({"--help"});
+}
+
 using SubcommandRunner = std::function<int(const eacp::Vector<std::string>&)>;
 
 struct Subcommand
@@ -356,7 +378,8 @@ struct Subcommand
 
 std::vector<Subcommand> makeSubcommands()
 {
-    auto subcommands = std::vector<Subcommand> {{"diff", runDiff}};
+    auto subcommands = std::vector<Subcommand> {
+        {"diff", runDiff}, {"docs", runAgentDocs}, {"help", printAnalysisHelp}};
 
     for (auto& section: CodeHealth::getReportSections())
         subcommands.push_back({section.name,
@@ -414,12 +437,9 @@ std::optional<int> runMatchingSubcommand()
     return chosen.run(collectArgumentsAfter(2));
 }
 
-int runCodeHealth()
+int runAnalysis(const eacp::Vector<std::string>& arguments)
 {
     using namespace eacp;
-
-    if (auto code = runMatchingSubcommand())
-        return *code;
 
     auto command = CommandLine {};
     command.analysis.jobCount =
@@ -428,7 +448,8 @@ int runCodeHealth()
         "codehealth",
         "Code Health scores and hotspots for a git repository. Subcommands, "
         "any unambiguous prefix works: diff [base]; health, hotspots, coupling, "
-        "duplicates [number] print one section of the report."};
+        "duplicates [number] print one section of the report; docs prints how "
+        "coding agents use codehealth, as Markdown."};
     cli.option("--ref", command.analysis.ref, "the commit to analyse");
     cli.option(
         "--since", command.analysis.since, "only count commits after this date");
@@ -459,7 +480,7 @@ int runCodeHealth()
              command.printVersion,
              "print codehealth's version and the commit it was built from");
 
-    if (auto code = cli.exitCodeFor(cli.parse()))
+    if (auto code = cli.exitCodeFor(cli.parse(arguments)))
         return *code;
 
     if (command.printVersion)
@@ -469,6 +490,14 @@ int runCodeHealth()
     }
 
     return runCommand(command);
+}
+
+int runCodeHealth()
+{
+    if (auto code = runMatchingSubcommand())
+        return *code;
+
+    return runAnalysis(collectArgumentsAfter(1));
 }
 } // namespace
 

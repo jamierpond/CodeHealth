@@ -28,3 +28,10 @@ target_compile_definitions(CodeHealthTests PRIVATE CODEHEALTH_REPOSITORY_DIR="${
 nano_discover_tests(CodeHealthTests)
 
 pond_add_version_test(codehealth codehealth)
+
+add_test(NAME codehealthPrintsItsAgentDocs
+        COMMAND "${CMAKE_COMMAND}"
+                "-DTESTED_EXECUTABLE=$<TARGET_FILE:codehealth>"
+                "-DTOOL_NAME=codehealth"
+                "-DAGENT_DOCS=${PROJECT_SOURCE_DIR}/docs/AgentDocs.md"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckAgentDocs.cmake")

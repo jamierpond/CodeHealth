@@ -51,6 +51,10 @@ target_link_libraries(CodeHealthCore PUBLIC eacp-core PRIVATE tree-sitter-gramma
 
 add_executable(codehealth Source/Main.cpp)
 target_link_libraries(codehealth PRIVATE CodeHealthCore)
+res_embed_add(codehealth
+        FILES docs/AgentDocs.md
+        NAMESPACE AgentDocs
+        CATEGORY AgentDocs)
 
 # A copy of Rudder's: codehealth doesn't depend on Rudder.
 include(cmake/PondVersion.cmake)
