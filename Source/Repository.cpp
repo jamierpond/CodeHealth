@@ -65,7 +65,7 @@ struct SourceFile
 std::vector<SourceFile> listSourceFiles(const eacp::FilePath& repository,
                                         const std::string& ref)
 {
-    auto listing = runGit(repository, {"ls-tree", "-r", "-z", "-l", ref});
+    auto listing = runGit(repository, {"ls-tree", "-r", "-z", "-l", "--full-name", ref});
     auto files = std::vector<SourceFile> {};
 
     for (auto& entry: eacp::Strings::split(listing, '\0'))
