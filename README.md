@@ -128,7 +128,7 @@ codehealth duplicates    # numbered duplicated functions
 ```
 
 Each prints only that section, from the same analysis as the full report, and
-takes `--repository`, `--ref`, `--since`, `--jobs`, `--top` and `--rules`. Any
+takes `--dir`, `--ref`, `--since`, `--jobs`, `--top` and `--rules`. Any
 unambiguous prefix works (`dup`, `dupl`, `duplicates`); an ambiguous one (`d`,
 `h`) lists what it could mean and exits 1.
 
@@ -138,7 +138,7 @@ The summary numbers each duplicated pair 1, 2, 3... from the largest down.
 
 ```bash
 codehealth dup 1                                        # pair 1, in the current repository
-codehealth dup --repository path/to/repo --ref main 2
+codehealth dup --dir path/to/repo/lib/thing --ref main 2
 ```
 
 prints the two functions line by line. The header names function `A` and

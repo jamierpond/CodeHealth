@@ -44,7 +44,9 @@ the whole report for scripts.
 - `codehealth path/to/repo --check 9` exits 1 if any file scores below 9,
   printing each one to stderr.
 
-Each section takes `--repository <dir>` (default: the working directory). Any
+A directory inside a repository works too: only the files under it are
+analysed. The full report takes it as a bare argument (`codehealth lib/thing`)
+and each section as `--dir <directory>` (default: the working directory). Any
 unambiguous prefix of a subcommand works (`dup`); an ambiguous one (`d`)
 lists what it could mean. `codehealth <subcommand> --help` shows every option.
 

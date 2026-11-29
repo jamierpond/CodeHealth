@@ -170,7 +170,9 @@ int runDiff(const eacp::Vector<std::string>& arguments)
     auto cli = Args::Parser {"codehealth diff",
                              "Code Health of the source files changed since a base: "
                              "merge base against the working tree."};
-    cli.option("--repository", command.diff.repository, "the repository to look at");
+    cli.option("--dir",
+               command.diff.repository,
+               "the directory to look at, anywhere inside a git repository");
     cli.option(
         "--since", command.diff.since, "history read for files near the changes");
     cli.flag("--json", command.printJson, "print the whole report as JSON");
@@ -308,7 +310,9 @@ int runReportSection(const CodeHealth::ReportSection& section,
                              "Only the " + std::string {section.name}
                                  + " section of the report."};
     cli.option(
-        "--repository", command.analysis.repository, "the repository to look at");
+        "--dir",
+        command.analysis.repository,
+        "the directory to look at, anywhere inside a git repository");
     cli.option("--ref", command.analysis.ref, "the commit to analyse");
     cli.option(
         "--since", command.analysis.since, "only count commits after this date");
@@ -474,7 +478,7 @@ int runAnalysis(const eacp::Vector<std::string>& arguments)
     cli.option("--check",
                command.minimumScore,
                "score the files without history and fail if any is below this");
-    cli.positional(command.analysis.repository, "repository");
+    cli.positional(command.analysis.repository, "directory");
 
     cli.flag("--version",
              command.printVersion,
