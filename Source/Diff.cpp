@@ -9,6 +9,7 @@
 #include <eacp/Core/Utils/Strings.h>
 
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <set>
 
@@ -27,6 +28,12 @@ struct ChangedPath
     std::string status;
     std::string path;
     std::string previousPath;
+};
+
+struct TrackedSource
+{
+    std::string path;
+    std::string content;
 };
 
 bool isAnalysedPath(const std::string& path)
@@ -120,6 +127,56 @@ std::string chooseMentionSearchTerm(const std::string& changedPath)
         return file.fileName();
 
     return file.stem();
+}
+
+bool hasMentionSearchTerm(const std::set<std::string>& changedPaths)
+{
+    return std::ranges::any_of(
+        changedPaths,
+        [](auto& changedPath)
+        { return !chooseMentionSearchTerm(changedPath).empty(); });
+}
+
+std::vector<TrackedSource>
+    readTrackedSources(const eacp::FilePath& repository,
+                       const std::vector<std::string>& trackedPaths)
+{
+    auto sources = std::vector<TrackedSource> {};
+
+    for (auto& path: trackedPaths)
+    {
+        auto onDisk = repository / path;
+
+        if (eacp::Files::exists(onDisk))
+            sources.push_back(
+                {.path = path, .content = eacp::Files::readFile(onDisk)});
+    }
+
+    return sources;
+}
+
+std::vector<std::string>
+    findFilesMentioning(const std::string& changedPath,
+                        const std::vector<TrackedSource>& trackedSources)
+{
+    auto searchTerm = chooseMentionSearchTerm(changedPath);
+    auto mentioning = std::vector<std::string> {};
+
+    if (searchTerm.empty())
+        return mentioning;
+
+    auto searcher =
+        std::boyer_moore_horspool_searcher {searchTerm.begin(), searchTerm.end()};
+
+    for (auto& source: trackedSources)
+    {
+        auto& content = source.content;
+
+        if (std::search(content.begin(), content.end(), searcher) != content.end())
+            mentioning.push_back(source.path);
+    }
+
+    return mentioning;
 }
 
 FileHealth measureFile(SourceParser& parser,
@@ -281,16 +338,22 @@ private:
         for (auto& change: changes)
             changed.insert(change.path);
 
-        auto nearby = findCoupledFiles(changed);
-        auto dependents = findDependents(changed);
+        auto trackedPaths =
+            keepAnalysedPaths(runGit(options.repository, {"ls-files", "-z"}));
+        auto nearby = findCoupledFiles(changed, trackedPaths);
+
+        if (!hasMentionSearchTerm(changed))
+            return nearby;
+
+        auto dependents = findDependents(changed, trackedPaths);
         nearby.insert(nearby.end(), dependents.begin(), dependents.end());
         return nearby;
     }
 
-    std::vector<NearbyFile> findCoupledFiles(const std::set<std::string>& changed)
+    std::vector<NearbyFile>
+        findCoupledFiles(const std::set<std::string>& changed,
+                         const std::vector<std::string>& trackedPaths)
     {
-        auto trackedPaths =
-            keepAnalysedPaths(runGit(options.repository, {"ls-files", "-z"}));
         auto commits = readCommits(options.repository, "HEAD", options.since);
         auto nearby = std::vector<NearbyFile> {};
         auto listed = std::set<std::string> {};
@@ -330,12 +393,16 @@ private:
             .score = health ? health->score : 10.0};
     }
 
-    std::vector<NearbyFile> findDependents(const std::set<std::string>& changed)
+    std::vector<NearbyFile>
+        findDependents(const std::set<std::string>& changed,
+                       const std::vector<std::string>& trackedPaths)
     {
         auto dependents = std::vector<NearbyFile> {};
 
+        auto trackedSources = readTrackedSources(options.repository, trackedPaths);
+
         for (auto& changedPath: changed)
-            for (auto& candidate: findFilesMentioning(changedPath))
+            for (auto& candidate: findFilesMentioning(changedPath, trackedSources))
             {
                 if (dependents.size() == nearbyDependentLimit)
                     return dependents;
@@ -357,25 +424,6 @@ private:
             }
 
         return dependents;
-    }
-
-    // `git grep` exits 1 when nothing matches, which reads as no files here.
-    std::vector<std::string> findFilesMentioning(const std::string& changedPath)
-    {
-        auto searchTerm = chooseMentionSearchTerm(changedPath);
-
-        if (searchTerm.empty())
-            return {};
-
-        try
-        {
-            return keepAnalysedPaths(runGit(
-                options.repository, {"grep", "-l", "-z", "-F", "-e", searchTerm}));
-        }
-        catch (const std::exception&)
-        {
-            return {};
-        }
     }
 
     // A relative import or a quoted include is first looked for beside the
