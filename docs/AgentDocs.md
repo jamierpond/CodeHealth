@@ -44,6 +44,11 @@ the whole report for scripts.
 - `codehealth path/to/repo --check 9` exits 1 if any file scores below 9,
   printing each one to stderr.
 
+`--extensions` (short form `-e`) followed by one or more extensions, on the
+full report, `diff` and every section, analyses only files with those
+extensions and skips every other file as if codehealth could not read it:
+`codehealth diff develop --extensions cpp h`, or `codehealth diff develop -e cpp h`.
+
 A directory inside a repository works too: only the files under it are
 analysed. The full report takes it as a bare argument (`codehealth lib/thing`)
 and each section as `--dir <directory>` (default: the working directory). Any

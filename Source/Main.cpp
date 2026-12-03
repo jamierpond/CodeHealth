@@ -2,6 +2,7 @@
 #include "Diff.h"
 #include "GitHubReport.h"
 #include "DuplicateView.h"
+#include "Languages.h"
 #include "Report.h"
 
 #include <eacp/Core/App/App.h>
@@ -43,6 +44,65 @@ struct CommandLine
     int entryCount = defaultEntryCount;
     std::optional<double> minimumScore;
 };
+
+constexpr auto extensionsOptionName = std::string_view {"--extensions"};
+constexpr auto extensionsOptionShortName = std::string_view {"-e"};
+
+std::optional<std::string> describeUnsupportedExtension(const std::string& extension)
+{
+    if (CodeHealth::isSupportedExtension(extension))
+        return std::nullopt;
+
+    return "must be one of "
+           + eacp::Strings::join(CodeHealth::getSupportedExtensions(), ", ");
+}
+
+void addExtensionsOption(eacp::Args::Parser& cli,
+                         eacp::Vector<std::string>& extensions)
+{
+    cli.option(extensionsOptionName,
+               extensionsOptionShortName,
+               extensions,
+               "analyse only files with these extensions, listed after the flag "
+               "as in --extensions cpp h, a leading dot optional; files with any "
+               "other extension are skipped as if codehealth could not read them")
+        .hint("<extension>...")
+        .check(describeUnsupportedExtension);
+}
+
+bool isExtensionsOption(const std::string& argument)
+{
+    return argument == extensionsOptionName || argument == extensionsOptionShortName;
+}
+
+std::optional<std::string> findExtensionsOptionAsTyped(const std::string& argument)
+{
+    if (isExtensionsOption(argument))
+        return argument;
+
+    return std::nullopt;
+}
+
+// The parser takes one value per occurrence, so `--extensions cpp h` becomes
+// `--extensions cpp --extensions h`, and `-e cpp h` becomes `-e cpp -e h`.
+eacp::Vector<std::string>
+    repeatExtensionsOptionPerValue(const eacp::Vector<std::string>& arguments)
+{
+    auto repeated = eacp::Vector<std::string> {};
+    auto extensionsOptionAsTyped = std::optional<std::string> {};
+
+    for (auto& argument: arguments)
+    {
+        if (argument.starts_with('-'))
+            extensionsOptionAsTyped = findExtensionsOptionAsTyped(argument);
+        else if (extensionsOptionAsTyped && !isExtensionsOption(repeated.back()))
+            repeated.add(*extensionsOptionAsTyped);
+
+        repeated.add(argument);
+    }
+
+    return repeated;
+}
 
 template <typename T>
 T readJsonFile(const eacp::FilePath& path)
@@ -191,10 +251,12 @@ int runDiff(const eacp::Vector<std::string>& arguments)
                command.failOn,
                "score-drop, new-finding or never: what exits 1 (--check is "
                "score-drop)");
+    addExtensionsOption(cli, command.diff.extensions);
     cli.positional(command.diff.base,
                    "base (default: origin's default branch, else HEAD)");
 
-    if (auto code = cli.exitCodeFor(cli.parse(arguments)))
+    if (auto code =
+            cli.exitCodeFor(cli.parse(repeatExtensionsOptionPerValue(arguments))))
         return *code;
 
     auto rule = chooseFailureRule(command);
@@ -309,10 +371,9 @@ int runReportSection(const CodeHealth::ReportSection& section,
     auto cli = Args::Parser {programName,
                              "Only the " + std::string {section.name}
                                  + " section of the report."};
-    cli.option(
-        "--dir",
-        command.analysis.repository,
-        "the directory to look at, anywhere inside a git repository");
+    cli.option("--dir",
+               command.analysis.repository,
+               "the directory to look at, anywhere inside a git repository");
     cli.option("--ref", command.analysis.ref, "the commit to analyse");
     cli.option(
         "--since", command.analysis.since, "only count commits after this date");
@@ -323,12 +384,14 @@ int runReportSection(const CodeHealth::ReportSection& section,
     cli.option("--rules",
                command.rulesPath,
                "scoring rules JSON to use instead of the built-in ones");
+    addExtensionsOption(cli, command.analysis.extensions);
 
     if (viewItem)
         cli.positional(
             command.itemNumber, "number", "show only this numbered entry");
 
-    if (auto code = cli.exitCodeFor(cli.parse(arguments)))
+    if (auto code =
+            cli.exitCodeFor(cli.parse(repeatExtensionsOptionPerValue(arguments))))
         return *code;
 
     if (command.itemNumber)
@@ -478,13 +541,15 @@ int runAnalysis(const eacp::Vector<std::string>& arguments)
     cli.option("--check",
                command.minimumScore,
                "score the files without history and fail if any is below this");
+    addExtensionsOption(cli, command.analysis.extensions);
     cli.positional(command.analysis.repository, "directory");
 
     cli.flag("--version",
              command.printVersion,
              "print codehealth's version and the commit it was built from");
 
-    if (auto code = cli.exitCodeFor(cli.parse(arguments)))
+    if (auto code =
+            cli.exitCodeFor(cli.parse(repeatExtensionsOptionPerValue(arguments))))
         return *code;
 
     if (command.printVersion)

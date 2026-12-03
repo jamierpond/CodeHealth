@@ -175,3 +175,20 @@ auto tDiffCleanTree =
         [](auto& change) { return change.status == "M" || change.status == "?"; });
     check(onlyWorkingTree);
 };
+
+auto tDiffLimitedToExtensions =
+    test("Diff/limited to .h, changed and nearby files of other extensions are "
+         "left out") = []
+{
+    auto& repository = getChangedRepository();
+    auto report = analyseChanges(
+        {.repository = repository.getPath(), .base = "base", .extensions = {"h"}},
+        getDefaultScoringRules());
+    auto isHeader = [](const std::string& path) { return path.ends_with(".h"); };
+
+    findChange(report, "util.h");
+    check(std::ranges::all_of(report.changes,
+                              [&](auto& change) { return isHeader(change.path); }));
+    check(std::ranges::all_of(report.nearbyFiles,
+                              [&](auto& nearby) { return isHeader(nearby.path); }));
+};

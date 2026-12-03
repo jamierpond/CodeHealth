@@ -2,6 +2,7 @@
 
 #include "Score.h"
 
+#include <eacp/Core/Utils/Containers.h>
 #include <eacp/Core/Utils/FilePath.h>
 
 #include <optional>
@@ -69,6 +70,8 @@ struct DiffOptions
     eacp::FilePath repository;
     std::string base;
     std::string since = "1 year ago";
+    // Empty analyses every extension codehealth reads.
+    eacp::Vector<std::string> extensions;
 };
 
 struct DiffReport

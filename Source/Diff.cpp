@@ -36,11 +36,6 @@ struct TrackedSource
     std::string content;
 };
 
-bool isAnalysedPath(const std::string& path)
-{
-    return findLanguageForPath(path) && !isExcludedPath(path);
-}
-
 std::string resolveBase(const DiffOptions& options)
 {
     if (!options.base.empty())
@@ -57,12 +52,14 @@ std::string resolveBase(const DiffOptions& options)
     }
 }
 
-std::vector<std::string> keepAnalysedPaths(std::string_view nulSeparatedPaths)
+std::vector<std::string>
+    keepAnalysedPaths(std::string_view nulSeparatedPaths,
+                      const eacp::Vector<std::string>& wantedExtensions)
 {
     auto paths = std::vector<std::string> {};
 
     for (auto& path: eacp::Strings::split(nulSeparatedPaths, '\0'))
-        if (isAnalysedPath(path))
+        if (isAnalysedPath(path, wantedExtensions))
             paths.push_back(path);
 
     return paths;
@@ -75,7 +72,9 @@ bool isRenameOrCopy(const std::string& status)
 
 // `git diff --name-status -z` gives a status, then one path, or two for a
 // rename or copy.
-std::vector<ChangedPath> parseNameStatus(const eacp::Vector<std::string>& tokens)
+std::vector<ChangedPath>
+    parseNameStatus(const eacp::Vector<std::string>& tokens,
+                    const eacp::Vector<std::string>& wantedExtensions)
 {
     auto changes = std::vector<ChangedPath> {};
 
@@ -93,22 +92,27 @@ std::vector<ChangedPath> parseNameStatus(const eacp::Vector<std::string>& tokens
             change.path = tokens[index + 1];
         }
 
-        if (isAnalysedPath(change.path) || isAnalysedPath(change.previousPath))
+        if (isAnalysedPath(change.path, wantedExtensions)
+            || isAnalysedPath(change.previousPath, wantedExtensions))
             changes.push_back(change);
     }
 
     return changes;
 }
 
-std::vector<ChangedPath> listChangedPaths(const eacp::FilePath& repository,
+std::vector<ChangedPath> listChangedPaths(const DiffOptions& options,
                                           const std::string& mergeBase)
 {
-    auto changes = parseNameStatus(eacp::Strings::split(
-        runGit(repository, {"diff", "--name-status", "-z", "-M", mergeBase}), '\0'));
-    auto untracked =
-        runGit(repository, {"ls-files", "--others", "--exclude-standard", "-z"});
+    auto changes =
+        parseNameStatus(eacp::Strings::split(
+                            runGit(options.repository,
+                                   {"diff", "--name-status", "-z", "-M", mergeBase}),
+                            '\0'),
+                        options.extensions);
+    auto untracked = runGit(options.repository,
+                            {"ls-files", "--others", "--exclude-standard", "-z"});
 
-    for (auto& path: keepAnalysedPaths(untracked))
+    for (auto& path: keepAnalysedPaths(untracked, options.extensions))
         changes.push_back({.status = "?", .path = path});
 
     return changes;
@@ -269,7 +273,7 @@ public:
         report.mergeBase = eacp::Strings::trim(
             runGit(options.repository, {"merge-base", report.base, "HEAD"}));
 
-        auto changedPaths = listChangedPaths(options.repository, report.mergeBase);
+        auto changedPaths = listChangedPaths(options, report.mergeBase);
         auto contentsBefore = readContentsBefore(report.mergeBase, changedPaths);
 
         for (auto index = size_t {0}; index < changedPaths.size(); ++index)
@@ -300,7 +304,8 @@ private:
     {
         auto onDisk = options.repository / path;
 
-        if (!isAnalysedPath(path) || !eacp::Files::exists(onDisk))
+        if (!isAnalysedPath(path, options.extensions)
+            || !eacp::Files::exists(onDisk))
             return std::nullopt;
 
         return measureFile(parser, path, eacp::Files::readFile(onDisk), rules);
@@ -311,7 +316,8 @@ private:
     {
         auto before = std::optional<FileHealth> {};
 
-        if (!changed.previousPath.empty() && isAnalysedPath(changed.previousPath))
+        if (!changed.previousPath.empty()
+            && isAnalysedPath(changed.previousPath, options.extensions))
             before = measureFile(parser, changed.previousPath, contentBefore, rules);
 
         auto after = measureWorkingTreeFile(changed.path);
@@ -338,8 +344,8 @@ private:
         for (auto& change: changes)
             changed.insert(change.path);
 
-        auto trackedPaths =
-            keepAnalysedPaths(runGit(options.repository, {"ls-files", "-z"}));
+        auto trackedPaths = keepAnalysedPaths(
+            runGit(options.repository, {"ls-files", "-z"}), options.extensions);
         auto nearby = findCoupledFiles(changed, trackedPaths);
 
         if (!hasMentionSearchTerm(changed))

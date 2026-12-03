@@ -1,5 +1,7 @@
 #pragma once
 
+#include <eacp/Core/Utils/Containers.h>
+
 #include <functional>
 #include <optional>
 #include <set>
@@ -56,4 +58,13 @@ struct Language
 using LanguageReference = std::reference_wrapper<const Language>;
 
 std::optional<LanguageReference> findLanguageForPath(std::string_view path);
+
+// Every extension codehealth reads, sorted, each with its leading dot.
+eacp::Vector<std::string> getSupportedExtensions();
+
+// An extension is written with or without its leading dot, in any case.
+bool isSupportedExtension(std::string_view extension);
+
+bool hasWantedExtension(std::string_view path,
+                        const eacp::Vector<std::string>& wantedExtensions);
 } // namespace CodeHealth

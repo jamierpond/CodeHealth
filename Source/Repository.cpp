@@ -62,18 +62,17 @@ struct SourceFile
 };
 
 // `git ls-tree -l` gives "<mode> <type> <hash> <size>\t<path>" per entry.
-std::vector<SourceFile> listSourceFiles(const eacp::FilePath& repository,
-                                        const std::string& ref)
+std::vector<SourceFile> listSourceFiles(const AnalysisOptions& options)
 {
-    auto listing = runGit(repository, {"ls-tree", "-r", "-z", "-l", "--full-name", ref});
+    auto listing = runGit(options.repository,
+                          {"ls-tree", "-r", "-z", "-l", "--full-name", options.ref});
     auto files = std::vector<SourceFile> {};
 
     for (auto& entry: eacp::Strings::split(listing, '\0'))
     {
         auto parts = eacp::Strings::split(entry, '\t', 2);
 
-        if (parts.size() != 2 || !findLanguageForPath(parts[1])
-            || isExcludedPath(parts[1]))
+        if (parts.size() != 2 || !isAnalysedPath(parts[1], options.extensions))
             continue;
 
         auto size = eacp::Strings::trim(parts[0].substr(parts[0].rfind(' ') + 1));
@@ -348,11 +347,16 @@ bool isExcludedPath(std::string_view path)
     return std::ranges::any_of(components, isExcludedDirectory);
 }
 
+bool isAnalysedPath(std::string_view path,
+                    const eacp::Vector<std::string>& wantedExtensions)
+{
+    return findLanguageForPath(path) && !isExcludedPath(path)
+           && hasWantedExtension(path, wantedExtensions);
+}
+
 RepositoryMeasurement measureRepository(const AnalysisOptions& options)
 {
-    return ParallelMeasurer {options,
-                             listSourceFiles(options.repository, options.ref)}
-        .measure();
+    return ParallelMeasurer {options, listSourceFiles(options)}.measure();
 }
 
 std::vector<FileHealth> assessFiles(const std::vector<FileMetrics>& metrics,

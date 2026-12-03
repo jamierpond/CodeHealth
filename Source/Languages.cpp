@@ -1,6 +1,9 @@
 #include "Languages.h"
 
 #include <eacp/Core/Utils/FilePath.h>
+#include <eacp/Core/Utils/Strings.h>
+
+#include <algorithm>
 
 extern "C" const TSLanguage* tree_sitter_cpp();
 extern "C" const TSLanguage* tree_sitter_javascript();
@@ -212,6 +215,20 @@ const std::vector<Language>& getLanguages()
 
     return languages;
 }
+
+std::string_view removeLeadingDot(std::string_view extension)
+{
+    if (extension.starts_with('.'))
+        extension.remove_prefix(1);
+
+    return extension;
+}
+
+bool isSameExtension(std::string_view first, std::string_view second)
+{
+    return eacp::Strings::equalsCaseInsensitive(removeLeadingDot(first),
+                                                removeLeadingDot(second));
+}
 } // namespace
 
 std::optional<LanguageReference> findLanguageForPath(std::string_view path)
@@ -224,5 +241,36 @@ std::optional<LanguageReference> findLanguageForPath(std::string_view path)
                 return std::cref(language);
 
     return std::nullopt;
+}
+
+eacp::Vector<std::string> getSupportedExtensions()
+{
+    auto extensions = eacp::Vector<std::string> {};
+
+    for (auto& language: getLanguages())
+        for (auto& extension: language.extensions)
+            extensions.addIfNotThere(extension);
+
+    extensions.sort();
+    return extensions;
+}
+
+bool isSupportedExtension(std::string_view extension)
+{
+    return std::ranges::any_of(getSupportedExtensions(),
+                               [&](auto& supported)
+                               { return isSameExtension(supported, extension); });
+}
+
+bool hasWantedExtension(std::string_view path,
+                        const eacp::Vector<std::string>& wantedExtensions)
+{
+    if (wantedExtensions.empty())
+        return true;
+
+    auto extension = eacp::FilePath {path}.extension();
+    return std::ranges::any_of(wantedExtensions,
+                               [&](auto& wanted)
+                               { return isSameExtension(wanted, extension); });
 }
 } // namespace CodeHealth

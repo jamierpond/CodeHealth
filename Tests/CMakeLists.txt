@@ -35,3 +35,9 @@ add_test(NAME codehealthPrintsItsAgentDocs
                 "-DTOOL_NAME=codehealth"
                 "-DAGENT_DOCS=${PROJECT_SOURCE_DIR}/docs/AgentDocs.md"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckAgentDocs.cmake")
+
+add_test(NAME codehealthExtensionsOption
+        COMMAND "${CMAKE_COMMAND}"
+                "-DTESTED_EXECUTABLE=$<TARGET_FILE:codehealth>"
+                "-DREPOSITORY=${PROJECT_SOURCE_DIR}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckExtensionsOption.cmake")

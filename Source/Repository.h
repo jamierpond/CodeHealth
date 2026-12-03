@@ -3,6 +3,7 @@
 #include "Coupling.h"
 #include "Score.h"
 
+#include <eacp/Core/Utils/Containers.h>
 #include <eacp/Core/Utils/FilePath.h>
 
 namespace CodeHealth
@@ -24,6 +25,8 @@ struct AnalysisOptions
     std::string ref = "HEAD";
     std::string since;
     int jobCount = 1;
+    // Empty analyses every extension codehealth reads.
+    eacp::Vector<std::string> extensions;
 };
 
 struct Analysis
@@ -41,6 +44,9 @@ struct Analysis
 };
 
 bool isExcludedPath(std::string_view path);
+
+bool isAnalysedPath(std::string_view path,
+                    const eacp::Vector<std::string>& wantedExtensions);
 
 std::vector<std::string> readFilesAtRef(const eacp::FilePath& repository,
                                         const std::string& ref,
