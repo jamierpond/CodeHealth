@@ -1,6 +1,5 @@
 #pragma once
 
-#include "History.h"
 #include "Score.h"
 
 #include <eacp/Core/Utils/Containers.h>
@@ -68,7 +67,7 @@ struct NearbyFile
 
 struct DiffOptions
 {
-    RepositoryScope repository;
+    eacp::FilePath repository;
     std::string base;
     std::string since = "1 year ago";
     // Empty analyses every extension codehealth reads.

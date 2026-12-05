@@ -31,14 +31,10 @@ namespace
 {
 constexpr auto defaultEntryCount = 15;
 constexpr auto jsonIndent = 2;
-constexpr auto repositoryOptionHelp =
-    "the repository to look at (default: the working directory); a folder "
-    "inside it limits the report to that folder";
 
 struct CommandLine
 {
-    CodeHealth::AnalysisOptions analysis;
-    eacp::FilePath folder {"."};
+    CodeHealth::AnalysisOptions analysis {.repository = eacp::FilePath {"."}};
     bool printJson = false;
     bool printMetrics = false;
     bool printRules = false;
@@ -125,12 +121,12 @@ CodeHealth::ScoringRules loadScoringRules(const eacp::FilePath& path)
 }
 
 // Scores the files alone, with no history, and fails when any is below minimum.
-int checkMinimumScore(const CodeHealth::AnalysisOptions& options,
+int checkMinimumScore(const CommandLine& command,
                       const CodeHealth::ScoringRules& rules,
                       double minimum)
 {
-    auto files =
-        CodeHealth::assessFiles(CodeHealth::measureRepository(options).files, rules);
+    auto files = CodeHealth::assessFiles(
+        CodeHealth::measureRepository(command.analysis).files, rules);
     auto failing = std::ranges::count_if(
         files, [&](auto& file) { return file.score < minimum; });
 
@@ -140,13 +136,6 @@ int checkMinimumScore(const CodeHealth::AnalysisOptions& options,
                 eacp::Strings::format("{:5.2f}  {}", file.score, file.path));
 
     return failing == 0 ? 0 : 1;
-}
-
-CodeHealth::AnalysisOptions resolveAnalysisOptions(const CommandLine& command)
-{
-    auto options = command.analysis;
-    options.repository = CodeHealth::resolveRepositoryScope(command.folder);
-    return options;
 }
 
 int runCommand(const CommandLine& command)
@@ -162,8 +151,7 @@ int runCommand(const CommandLine& command)
     }
 
     if (command.minimumScore)
-        return checkMinimumScore(
-            resolveAnalysisOptions(command), rules, *command.minimumScore);
+        return checkMinimumScore(command, rules, *command.minimumScore);
 
     if (!command.metricsToRescore.str().empty())
     {
@@ -177,11 +165,11 @@ int runCommand(const CommandLine& command)
     if (command.printMetrics)
     {
         eacp::Console::print(Miro::toJSONString(
-            measureRepository(resolveAnalysisOptions(command)).files, jsonIndent));
+            measureRepository(command.analysis).files, jsonIndent));
         return 0;
     }
 
-    auto analysis = analyseRepository(resolveAnalysisOptions(command), rules);
+    auto analysis = analyseRepository(command.analysis, rules);
 
     if (command.printJson)
         eacp::Console::print(formatJson(analysis));
@@ -193,8 +181,7 @@ int runCommand(const CommandLine& command)
 
 struct DiffCommandLine
 {
-    CodeHealth::DiffOptions diff;
-    eacp::FilePath folder {"."};
+    CodeHealth::DiffOptions diff {.repository = eacp::FilePath {"."}};
     bool printJson = false;
     bool failOnRegression = false;
     std::string format = "text";
@@ -243,13 +230,9 @@ int runDiff(const eacp::Vector<std::string>& arguments)
     auto cli = Args::Parser {"codehealth diff",
                              "Code Health of the source files changed since a base: "
                              "merge base against the working tree."};
-<<<<<<< Updated upstream
     cli.option("--dir",
                command.diff.repository,
                "the directory to look at, anywhere inside a git repository");
-=======
-    cli.option("--repository", command.folder, repositoryOptionHelp);
->>>>>>> Stashed changes
     cli.option(
         "--since", command.diff.since, "history read for files near the changes");
     cli.flag("--json", command.printJson, "print the whole report as JSON");
@@ -284,7 +267,6 @@ int runDiff(const eacp::Vector<std::string>& arguments)
         return 2;
     }
 
-    command.diff.repository = CodeHealth::resolveRepositoryScope(command.folder);
     auto report = CodeHealth::analyseChanges(command.diff,
                                              CodeHealth::getDefaultScoringRules());
     printDiffReport(command, report);
@@ -337,9 +319,8 @@ int showDuplicatedPair(const CodeHealth::AnalysisOptions& options, int pairNumbe
     }
 
     auto& clone = clones[static_cast<size_t>(pairNumber - 1)];
-    auto sources = CodeHealth::readFilesAtRef(options.repository.workTreeRoot,
-                                              options.ref,
-                                              {clone.firstPath, clone.secondPath});
+    auto sources = CodeHealth::readFilesAtRef(
+        options.repository, options.ref, {clone.firstPath, clone.secondPath});
     Console::print(CodeHealth::formatFunctionCloneDiff(
         clone, {sources[0], sources[1]}, chooseOutputColouring()));
     return 0;
@@ -371,8 +352,7 @@ std::optional<NumberedItemViewer>
 
 struct SectionCommandLine
 {
-    CodeHealth::AnalysisOptions analysis;
-    eacp::FilePath folder {"."};
+    CodeHealth::AnalysisOptions analysis {.repository = eacp::FilePath {"."}};
     eacp::FilePath rulesPath;
     int entryCount = defaultEntryCount;
     std::optional<int> itemNumber;
@@ -391,13 +371,9 @@ int runReportSection(const CodeHealth::ReportSection& section,
     auto cli = Args::Parser {programName,
                              "Only the " + std::string {section.name}
                                  + " section of the report."};
-<<<<<<< Updated upstream
     cli.option("--dir",
                command.analysis.repository,
                "the directory to look at, anywhere inside a git repository");
-=======
-    cli.option("--repository", command.folder, repositoryOptionHelp);
->>>>>>> Stashed changes
     cli.option("--ref", command.analysis.ref, "the commit to analyse");
     cli.option(
         "--since", command.analysis.since, "only count commits after this date");
@@ -417,8 +393,6 @@ int runReportSection(const CodeHealth::ReportSection& section,
     if (auto code =
             cli.exitCodeFor(cli.parse(repeatExtensionsOptionPerValue(arguments))))
         return *code;
-
-    command.analysis.repository = CodeHealth::resolveRepositoryScope(command.folder);
 
     if (command.itemNumber)
         return (*viewItem)(command.analysis, *command.itemNumber);
@@ -567,12 +541,8 @@ int runAnalysis(const eacp::Vector<std::string>& arguments)
     cli.option("--check",
                command.minimumScore,
                "score the files without history and fail if any is below this");
-<<<<<<< Updated upstream
     addExtensionsOption(cli, command.analysis.extensions);
     cli.positional(command.analysis.repository, "directory");
-=======
-    cli.positional(command.folder, "repository", repositoryOptionHelp);
->>>>>>> Stashed changes
 
     cli.flag("--version",
              command.printVersion,

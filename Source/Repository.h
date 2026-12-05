@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Coupling.h"
-#include "History.h"
 #include "Score.h"
 
 #include <eacp/Core/Utils/Containers.h>
@@ -22,7 +21,7 @@ struct Hotspot
 
 struct AnalysisOptions
 {
-    RepositoryScope repository;
+    eacp::FilePath repository;
     std::string ref = "HEAD";
     std::string since;
     int jobCount = 1;
@@ -33,7 +32,6 @@ struct AnalysisOptions
 struct Analysis
 {
     std::string repository;
-    std::string pathPrefix;
     std::string revision;
     std::string since;
     std::vector<FileHealth> files;
@@ -41,14 +39,8 @@ struct Analysis
     std::vector<Coupling> couplings;
     std::vector<FunctionClone> functionClones;
 
-    MIRO_REFLECT(repository,
-                 pathPrefix,
-                 revision,
-                 since,
-                 files,
-                 hotspots,
-                 couplings,
-                 functionClones)
+    MIRO_REFLECT(
+        repository, revision, since, files, hotspots, couplings, functionClones)
 };
 
 bool isExcludedPath(std::string_view path);
