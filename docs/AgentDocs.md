@@ -49,9 +49,10 @@ full report, `diff` and every section, analyses only files with those
 extensions and skips every other file as if codehealth could not read it:
 `codehealth diff develop --extensions cpp h`, or `codehealth diff develop -e cpp h`.
 
-A directory inside a repository works too: only the files under it are
-analysed. The full report takes it as a bare argument (`codehealth lib/thing`)
-and each section as `--dir <directory>` (default: the working directory). Any
+A directory inside a repository works too: only the files under it, and the
+commits that touch them, are analysed. The full report takes it as a bare
+argument (`codehealth lib/thing`), and `diff` and each section as
+`--dir <directory>` (default: the working directory). Any
 unambiguous prefix of a subcommand works (`dup`); an ambiguous one (`d`)
 lists what it could mean. `codehealth <subcommand> --help` shows every option.
 

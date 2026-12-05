@@ -64,8 +64,10 @@ struct SourceFile
 // `git ls-tree -l` gives "<mode> <type> <hash> <size>\t<path>" per entry.
 std::vector<SourceFile> listSourceFiles(const AnalysisOptions& options)
 {
-    auto listing = runGit(options.repository,
-                          {"ls-tree", "-r", "-z", "-l", "--full-name", options.ref});
+    auto arguments =
+        eacp::Vector<std::string> {"ls-tree", "-r", "-z", "-l", options.ref};
+    appendPathLimit(arguments, options.repository);
+    auto listing = runGit(options.repository.workTreeRoot, arguments);
     auto files = std::vector<SourceFile> {};
 
     for (auto& entry: eacp::Strings::split(listing, '\0'))
@@ -184,7 +186,8 @@ private:
             for (auto index: batch)
                 paths.push_back(files[index].path);
 
-            auto contents = readFilesAtRef(options.repository, options.ref, paths);
+            auto contents =
+                readFilesAtRef(options.repository.workTreeRoot, options.ref, paths);
 
             for (auto position = size_t {0}; position < batch.size(); ++position)
                 if (!pushFile({batch[position], std::move(contents[position])}))
@@ -434,7 +437,8 @@ Analysis analyseRepository(const AnalysisOptions& options, const ScoringRules& r
     for (auto& file: metrics)
         analysedPaths.push_back(file.path);
 
-    auto analysis = Analysis {.repository = options.repository.str(),
+    auto analysis = Analysis {.repository = options.repository.workTreeRoot.str(),
+                              .pathPrefix = options.repository.pathPrefix,
                               .revision = options.ref,
                               .since = options.since,
                               .files = assessFiles(metrics, rules)};

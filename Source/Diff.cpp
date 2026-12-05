@@ -43,8 +43,9 @@ std::string resolveBase(const DiffOptions& options)
 
     try
     {
-        return eacp::Strings::trim(runGit(
-            options.repository, {"rev-parse", "--abbrev-ref", "origin/HEAD"}));
+        return eacp::Strings::trim(
+            runGit(options.repository.workTreeRoot,
+                   {"rev-parse", "--abbrev-ref", "origin/HEAD"}));
     }
     catch (const std::exception&)
     {
@@ -100,17 +101,24 @@ std::vector<ChangedPath>
     return changes;
 }
 
+std::string runGitWithinScope(const RepositoryScope& repository,
+                              eacp::Vector<std::string> arguments)
+{
+    appendPathLimit(arguments, repository);
+    return runGit(repository.workTreeRoot, arguments);
+}
+
 std::vector<ChangedPath> listChangedPaths(const DiffOptions& options,
                                           const std::string& mergeBase)
 {
-    auto changes =
-        parseNameStatus(eacp::Strings::split(
-                            runGit(options.repository,
-                                   {"diff", "--name-status", "-z", "-M", mergeBase}),
-                            '\0'),
-                        options.extensions);
-    auto untracked = runGit(options.repository,
-                            {"ls-files", "--others", "--exclude-standard", "-z"});
+    auto changes = parseNameStatus(
+        eacp::Strings::split(
+            runGitWithinScope(options.repository,
+                              {"diff", "--name-status", "-z", "-M", mergeBase}),
+            '\0'),
+        options.extensions);
+    auto untracked = runGitWithinScope(
+        options.repository, {"ls-files", "--others", "--exclude-standard", "-z"});
 
     for (auto& path: keepAnalysedPaths(untracked, options.extensions))
         changes.push_back({.status = "?", .path = path});
@@ -270,8 +278,8 @@ public:
     DiffReport analyse()
     {
         auto report = DiffReport {.base = resolveBase(options)};
-        report.mergeBase = eacp::Strings::trim(
-            runGit(options.repository, {"merge-base", report.base, "HEAD"}));
+        report.mergeBase = eacp::Strings::trim(runGit(
+            options.repository.workTreeRoot, {"merge-base", report.base, "HEAD"}));
 
         auto changedPaths = listChangedPaths(options, report.mergeBase);
         auto contentsBefore = readContentsBefore(report.mergeBase, changedPaths);
@@ -297,12 +305,13 @@ private:
             previousPaths.push_back(
                 change.previousPath.empty() ? change.path : change.previousPath);
 
-        return readFilesAtRef(options.repository, mergeBase, previousPaths);
+        return readFilesAtRef(
+            options.repository.workTreeRoot, mergeBase, previousPaths);
     }
 
     std::optional<FileHealth> measureWorkingTreeFile(const std::string& path)
     {
-        auto onDisk = options.repository / path;
+        auto onDisk = options.repository.workTreeRoot / path;
 
         if (!isAnalysedPath(path, options.extensions)
             || !eacp::Files::exists(onDisk))
@@ -345,7 +354,8 @@ private:
             changed.insert(change.path);
 
         auto trackedPaths = keepAnalysedPaths(
-            runGit(options.repository, {"ls-files", "-z"}), options.extensions);
+            runGitWithinScope(options.repository, {"ls-files", "-z"}),
+            options.extensions);
         auto nearby = findCoupledFiles(changed, trackedPaths);
 
         if (!hasMentionSearchTerm(changed))
@@ -405,7 +415,8 @@ private:
     {
         auto dependents = std::vector<NearbyFile> {};
 
-        auto trackedSources = readTrackedSources(options.repository, trackedPaths);
+        auto trackedSources =
+            readTrackedSources(options.repository.workTreeRoot, trackedPaths);
 
         for (auto& changedPath: changed)
             for (auto& candidate: findFilesMentioning(changedPath, trackedSources))
@@ -450,7 +461,8 @@ private:
                     return true;
 
                 if (target.starts_with(".")
-                    || eacp::Files::exists(options.repository / besideFile))
+                    || eacp::Files::exists(options.repository.workTreeRoot
+                                           / besideFile))
                     return false;
 
                 return changedPath == target || changedPath.ends_with("/" + target);

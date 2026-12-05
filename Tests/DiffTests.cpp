@@ -91,9 +91,9 @@ auto tDiffChanges =
     test("Diff/committed, uncommitted, untracked, renamed and deleted changes") = []
 {
     auto& repository = getChangedRepository();
-    auto report =
-        analyseChanges({.repository = repository.getPath(), .base = "base"},
-                       getDefaultScoringRules());
+    auto report = analyseChanges(
+        {.repository = resolveRepositoryScope(repository.getPath()), .base = "base"},
+        getDefaultScoringRules());
 
     auto& degraded = findChange(report, "degrade.cpp");
     check(degraded.scoreChange < 0.0);
@@ -128,9 +128,9 @@ auto tDiffNearbyDependents = test(
     "Diff/a file that includes a changed header is listed near the changes") = []
 {
     auto& repository = getChangedRepository();
-    auto report =
-        analyseChanges({.repository = repository.getPath(), .base = "base"},
-                       getDefaultScoringRules());
+    auto report = analyseChanges(
+        {.repository = resolveRepositoryScope(repository.getPath()), .base = "base"},
+        getDefaultScoringRules());
 
     check(std::ranges::any_of(
         report.nearbyFiles,
@@ -142,9 +142,9 @@ auto tDiffIncludeBesideFile =
     test("Diff/an include is resolved beside the including file first") = []
 {
     auto& repository = getChangedRepository();
-    auto report =
-        analyseChanges({.repository = repository.getPath(), .base = "base"},
-                       getDefaultScoringRules());
+    auto report = analyseChanges(
+        {.repository = resolveRepositoryScope(repository.getPath()), .base = "base"},
+        getDefaultScoringRules());
 
     check(std::ranges::none_of(report.nearbyFiles,
                                [](auto& nearby)
@@ -155,9 +155,9 @@ auto tDiffSummaryOrder =
     test("Diff/the summary lists degraded files before improved ones") = []
 {
     auto& repository = getChangedRepository();
-    auto summary = formatDiffSummary(
-        analyseChanges({.repository = repository.getPath(), .base = "base"},
-                       getDefaultScoringRules()));
+    auto summary = formatDiffSummary(analyseChanges(
+        {.repository = resolveRepositoryScope(repository.getPath()), .base = "base"},
+        getDefaultScoringRules()));
 
     check(summary.find("Degraded") < summary.find("Improved"));
     check(summary.find("Improved") != std::string::npos);
@@ -167,9 +167,9 @@ auto tDiffCleanTree =
     test("Diff/with HEAD as the base only working-tree changes show") = []
 {
     auto& repository = getChangedRepository();
-    auto report =
-        analyseChanges({.repository = repository.getPath(), .base = "HEAD"},
-                       getDefaultScoringRules());
+    auto report = analyseChanges(
+        {.repository = resolveRepositoryScope(repository.getPath()), .base = "HEAD"},
+        getDefaultScoringRules());
     auto onlyWorkingTree = std::ranges::all_of(
         report.changes,
         [](auto& change) { return change.status == "M" || change.status == "?"; });
@@ -181,9 +181,11 @@ auto tDiffLimitedToExtensions =
          "left out") = []
 {
     auto& repository = getChangedRepository();
-    auto report = analyseChanges(
-        {.repository = repository.getPath(), .base = "base", .extensions = {"h"}},
-        getDefaultScoringRules());
+    auto report =
+        analyseChanges({.repository = resolveRepositoryScope(repository.getPath()),
+                        .base = "base",
+                        .extensions = {"h"}},
+                       getDefaultScoringRules());
     auto isHeader = [](const std::string& path) { return path.ends_with(".h"); };
 
     findChange(report, "util.h");
@@ -191,4 +193,17 @@ auto tDiffLimitedToExtensions =
                               [&](auto& change) { return isHeader(change.path); }));
     check(std::ranges::all_of(report.nearbyFiles,
                               [&](auto& nearby) { return isHeader(nearby.path); }));
+};
+
+auto tDiffWithinFolder =
+    test("Diff/a folder's diff lists only the changes under that folder") = []
+{
+    auto& repository = getChangedRepository();
+    auto report = analyseChanges(
+        {.repository = resolveRepositoryScope(repository.getPath() / "lib"),
+         .base = "base"},
+        getDefaultScoringRules());
+
+    check(report.changes.size() == 1);
+    check(findChange(report, "lib/App.h").scoreAfter.has_value());
 };

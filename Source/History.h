@@ -48,12 +48,25 @@ ChangeHistory countCommitsPerFile(const std::vector<Commit>& commits);
 
 using OutputHandler = std::function<void(std::string_view)>;
 
+// Git runs from workTreeRoot; pathPrefix ("" at the root, "lib/" for a folder)
+// limits which files count.
+struct RepositoryScope
+{
+    eacp::FilePath workTreeRoot;
+    std::string pathPrefix;
+};
+
+RepositoryScope resolveRepositoryScope(const eacp::FilePath& folder);
+
+void appendPathLimit(eacp::Vector<std::string>& arguments,
+                     const RepositoryScope& scope);
+
 std::string runGit(const eacp::FilePath& repository,
                    const eacp::Vector<std::string>& arguments,
                    const std::string& input = {},
                    const OutputHandler& onOutput = {});
 
-std::vector<Commit> readCommits(const eacp::FilePath& repository,
+std::vector<Commit> readCommits(const RepositoryScope& repository,
                                 const std::string& ref,
                                 const std::string& since);
 } // namespace CodeHealth
