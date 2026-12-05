@@ -29,7 +29,8 @@ std::string makeFixtureSource(int fileIndex, int commitIndex)
 
 std::string analyseAsJson(const eacp::FilePath& repository, int jobCount)
 {
-    auto options = AnalysisOptions {.repository = repository, .jobCount = jobCount};
+    auto options = AnalysisOptions {.repository = resolveRepositoryScope(repository),
+                                    .jobCount = jobCount};
     return formatJson(analyseRepository(options, getDefaultScoringRules()));
 }
 } // namespace
@@ -54,8 +55,9 @@ auto tParallelFixture = test(
           == analyseAsJson(repository.getPath(), manyJobs));
 };
 
-auto tParallelThisRepository =
-    test("Parallel/output is identical with one job and with many, on this repository") = []
+auto tParallelThisRepository = test(
+    "Parallel/output is identical with one job and with many, on this repository") =
+    []
 {
     auto repository = eacp::FilePath {CODEHEALTH_REPOSITORY_DIR};
     check(analyseAsJson(repository, 1) == analyseAsJson(repository, manyJobs));

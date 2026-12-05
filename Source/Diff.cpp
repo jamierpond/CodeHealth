@@ -43,8 +43,9 @@ std::string resolveBase(const DiffOptions& options)
 
     try
     {
-        return eacp::Strings::trim(runGit(
-            options.repository, {"rev-parse", "--abbrev-ref", "origin/HEAD"}));
+        return eacp::Strings::trim(
+            runGit(options.repository.workTreeRoot,
+                   {"rev-parse", "--abbrev-ref", "origin/HEAD"}));
     }
     catch (const std::exception&)
     {
@@ -100,6 +101,7 @@ std::vector<ChangedPath>
     return changes;
 }
 
+<<<<<<< Updated upstream
 std::vector<ChangedPath> listChangedPaths(const DiffOptions& options,
                                           const std::string& mergeBase)
 {
@@ -111,6 +113,24 @@ std::vector<ChangedPath> listChangedPaths(const DiffOptions& options,
                         options.extensions);
     auto untracked = runGit(options.repository,
                             {"ls-files", "--others", "--exclude-standard", "-z"});
+=======
+std::string runGitWithinScope(const RepositoryScope& repository,
+                              eacp::Vector<std::string> arguments)
+{
+    appendPathLimit(arguments, repository);
+    return runGit(repository.workTreeRoot, arguments);
+}
+
+std::vector<ChangedPath> listChangedPaths(const RepositoryScope& repository,
+                                          const std::string& mergeBase)
+{
+    auto changes = parseNameStatus(eacp::Strings::split(
+        runGitWithinScope(repository,
+                          {"diff", "--name-status", "-z", "-M", mergeBase}),
+        '\0'));
+    auto untracked = runGitWithinScope(
+        repository, {"ls-files", "--others", "--exclude-standard", "-z"});
+>>>>>>> Stashed changes
 
     for (auto& path: keepAnalysedPaths(untracked, options.extensions))
         changes.push_back({.status = "?", .path = path});
@@ -270,8 +290,8 @@ public:
     DiffReport analyse()
     {
         auto report = DiffReport {.base = resolveBase(options)};
-        report.mergeBase = eacp::Strings::trim(
-            runGit(options.repository, {"merge-base", report.base, "HEAD"}));
+        report.mergeBase = eacp::Strings::trim(runGit(
+            options.repository.workTreeRoot, {"merge-base", report.base, "HEAD"}));
 
         auto changedPaths = listChangedPaths(options, report.mergeBase);
         auto contentsBefore = readContentsBefore(report.mergeBase, changedPaths);
@@ -297,12 +317,13 @@ private:
             previousPaths.push_back(
                 change.previousPath.empty() ? change.path : change.previousPath);
 
-        return readFilesAtRef(options.repository, mergeBase, previousPaths);
+        return readFilesAtRef(
+            options.repository.workTreeRoot, mergeBase, previousPaths);
     }
 
     std::optional<FileHealth> measureWorkingTreeFile(const std::string& path)
     {
-        auto onDisk = options.repository / path;
+        auto onDisk = options.repository.workTreeRoot / path;
 
         if (!isAnalysedPath(path, options.extensions)
             || !eacp::Files::exists(onDisk))
@@ -360,6 +381,11 @@ private:
         findCoupledFiles(const std::set<std::string>& changed,
                          const std::vector<std::string>& trackedPaths)
     {
+<<<<<<< Updated upstream
+=======
+        auto trackedPaths = keepAnalysedPaths(
+            runGitWithinScope(options.repository, {"ls-files", "-z"}));
+>>>>>>> Stashed changes
         auto commits = readCommits(options.repository, "HEAD", options.since);
         auto nearby = std::vector<NearbyFile> {};
         auto listed = std::set<std::string> {};
@@ -432,6 +458,28 @@ private:
         return dependents;
     }
 
+<<<<<<< Updated upstream
+=======
+    // `git grep` exits 1 when nothing matches, which reads as no files here.
+    std::vector<std::string> findFilesMentioning(const std::string& changedPath)
+    {
+        auto searchTerm = chooseMentionSearchTerm(changedPath);
+
+        if (searchTerm.empty())
+            return {};
+
+        try
+        {
+            return keepAnalysedPaths(runGitWithinScope(
+                options.repository, {"grep", "-l", "-z", "-F", "-e", searchTerm}));
+        }
+        catch (const std::exception&)
+        {
+            return {};
+        }
+    }
+
+>>>>>>> Stashed changes
     // A relative import or a quoted include is first looked for beside the
     // file naming it; an include that is not there names a path ending in it.
     bool dependsOn(const FileHealth& file, const std::string& changedPath) const
@@ -450,7 +498,8 @@ private:
                     return true;
 
                 if (target.starts_with(".")
-                    || eacp::Files::exists(options.repository / besideFile))
+                    || eacp::Files::exists(options.repository.workTreeRoot
+                                           / besideFile))
                     return false;
 
                 return changedPath == target || changedPath.ends_with("/" + target);

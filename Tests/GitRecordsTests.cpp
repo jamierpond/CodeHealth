@@ -50,7 +50,8 @@ auto tLogRoundTrip = test(
     auto repository = FixtureRepository {};
     makeAwkwardHistory(repository);
 
-    auto commits = readCommits(repository.getPath(), "HEAD", {});
+    auto commits =
+        readCommits(resolveRepositoryScope(repository.getPath()), "HEAD", {});
     check(commits.size() == 1);
     check(commits.front().log.authorName == awkwardAuthor);
     check(commits.front().log.authorTime == secondCommitTime);
@@ -74,7 +75,9 @@ auto tLogStreamsInPieces =
     auto streamed = parser.finish();
     check(streamed.size() == 1);
     check(streamed.front().paths
-          == readCommits(repository.getPath(), "HEAD", {}).front().paths);
+          == readCommits(resolveRepositoryScope(repository.getPath()), "HEAD", {})
+                 .front()
+                 .paths);
 };
 
 auto tBlobRoundTrip = test(
@@ -83,7 +86,9 @@ auto tBlobRoundTrip = test(
     auto repository = FixtureRepository {};
     makeAwkwardHistory(repository);
 
-    auto metrics = measureRepository({.repository = repository.getPath()}).files;
+    auto metrics = measureRepository(
+                       {.repository = resolveRepositoryScope(repository.getPath())})
+                       .files;
     auto awkward = std::ranges::find(metrics, awkwardPath, &FileMetrics::path);
     check(awkward != metrics.end());
     check(awkward != metrics.end()

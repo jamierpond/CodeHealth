@@ -148,7 +148,36 @@ std::string runGit(const eacp::FilePath& repository,
     return process->output();
 }
 
-std::vector<Commit> readCommits(const eacp::FilePath& repository,
+RepositoryScope resolveRepositoryScope(const eacp::FilePath& folder)
+{
+    if (!eacp::Files::isDirectory(folder))
+        throw std::runtime_error {"not a folder: " + folder.str()};
+
+    try
+    {
+        auto root =
+            eacp::Strings::trim(runGit(folder, {"rev-parse", "--show-toplevel"}));
+        auto prefix =
+            eacp::Strings::trim(runGit(folder, {"rev-parse", "--show-prefix"}));
+        return {.workTreeRoot = eacp::FilePath {root}, .pathPrefix = prefix};
+    }
+    catch (const std::exception&)
+    {
+        throw std::runtime_error {"not inside a git work tree: " + folder.str()};
+    }
+}
+
+void appendPathLimit(eacp::Vector<std::string>& arguments,
+                     const RepositoryScope& scope)
+{
+    if (scope.pathPrefix.empty())
+        return;
+
+    arguments.add("--");
+    arguments.add(scope.pathPrefix);
+}
+
+std::vector<Commit> readCommits(const RepositoryScope& repository,
                                 const std::string& ref,
                                 const std::string& since)
 {
@@ -163,11 +192,12 @@ std::vector<Commit> readCommits(const eacp::FilePath& repository,
     if (!since.empty())
         arguments.add("--since=" + since);
 
-    for (auto& exclusion: listShallowBoundaryExclusions(repository))
+    for (auto& exclusion: listShallowBoundaryExclusions(repository.workTreeRoot))
         arguments.add(exclusion);
 
+    appendPathLimit(arguments, repository);
     auto parser = CommitLogParser {};
-    runGit(repository,
+    runGit(repository.workTreeRoot,
            arguments,
            {},
            [&](std::string_view chunk) { parser.addText(chunk); });

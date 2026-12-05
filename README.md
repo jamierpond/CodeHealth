@@ -110,6 +110,7 @@ codehealth path/to/repo --json            # everything, for scripts and agents
 codehealth path/to/repo --ref main --since 2026-01-01
 codehealth path/to/repo --jobs 8          # parser threads; defaults to the core count
 codehealth path/to/repo --check 9         # exit 1 if any file scores below 9
+codehealth path/to/repo/lib               # only the files under lib, from any folder inside the repository
 codehealth --version                      # e.g. codehealth 0.1.2+f30059f: semver, then the commit it was built from
 codehealth docs                           # how coding agents use codehealth, as Markdown (docs/AgentDocs.md)
 ```
@@ -131,6 +132,11 @@ Each prints only that section, from the same analysis as the full report, and
 takes `--dir`, `--ref`, `--since`, `--jobs`, `--top` and `--rules`. Any
 unambiguous prefix works (`dup`, `dupl`, `duplicates`); an ambiguous one (`d`,
 `h`) lists what it could mean and exits 1.
+
+The repository argument and `--repository`, on these and on `diff`, take any
+folder inside the repository and limit the report to the files under it: their
+scores, hotspots, change coupling and changes. Paths are still printed from the
+repository's root.
 
 ### Duplicated functions
 

@@ -44,6 +44,7 @@ the whole report for scripts.
 - `codehealth path/to/repo --check 9` exits 1 if any file scores below 9,
   printing each one to stderr.
 
+<<<<<<< Updated upstream
 `--extensions` (short form `-e`) followed by one or more extensions, on the
 full report, `diff` and every section, analyses only files with those
 extensions and skips every other file as if codehealth could not read it:
@@ -52,6 +53,11 @@ extensions and skips every other file as if codehealth could not read it:
 A directory inside a repository works too: only the files under it are
 analysed. The full report takes it as a bare argument (`codehealth lib/thing`)
 and each section as `--dir <directory>` (default: the working directory). Any
+=======
+Each section and `diff` take `--repository <dir>` (default: the working
+directory); a folder inside the repository limits the report to the files
+under it, as `codehealth path/to/repo/lib` does. Any
+>>>>>>> Stashed changes
 unambiguous prefix of a subcommand works (`dup`); an ambiguous one (`d`)
 lists what it could mean. `codehealth <subcommand> --help` shows every option.
 
